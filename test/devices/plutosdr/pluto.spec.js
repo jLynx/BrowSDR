@@ -242,8 +242,9 @@ describe('PlutoSDR streaming', () => {
 	});
 
 	it('narrows to 8-bit IQ when selected, and changes precision only while stopped', async () => {
-		const { device } = await connected();
-		await device.setSampleRate(2400000);
+		const { device, state } = await connected();
+		const rate = 7800000;
+		await device.setSampleRate(rate);
 		await device.setGains({ 'IQ Precision': 1 });
 		expect(device.sampleFormat).toBe('int8');
 		let rejected;
@@ -251,6 +252,8 @@ describe('PlutoSDR streaming', () => {
 			rejected = device.setGain('IQ Precision', 0).catch((error) => error.message);
 		});
 		expect(block).toBeInstanceOf(Int8Array);
+		expect(block.length).toBe(plutoBlockSamples(rate) * 2);
+		expect(state.commands.find(({ line }) => line.startsWith('READBUF'))?.line).toBe(`READBUF iio:device3 ${plutoBlockSamples(rate) * 4}`);
 		expect(Array.from(block.slice(0, 4))).toEqual([...rawSample(0), ...rawSample(1)].map((v) => v >> 4));
 		expect(await rejected).toBe('Stop reception before changing IQ precision');
 		await device.setGain('IQ Precision', 0);
@@ -386,5 +389,18 @@ describe('PlutoSDR throughput check', () => {
 	it('flags a shortfall, which means the device dropped samples', () => {
 		expect(measure(25)).toEqual([expect.objectContaining({ shortfall: true })]);
 		expect(measure(25)[0].summary).toContain('received 4.80 of 6.00 MSPS (80.0%)');
+	});
+
+	it('warns about a sustained small shortfall while allowing timing variation below half a percent', () => {
+		for (const [ratio, shortfall] of [
+			[0.994, true],
+			[0.996, false],
+		]) {
+			const report = vi.fn();
+			const meter = new PlutoThroughput(7800000, report);
+			meter.block(62400, 0, 0, 0);
+			meter.block(78000000 * ratio, 0, 0, 10000);
+			expect(report).toHaveBeenCalledWith(expect.any(String), shortfall);
+		}
 	});
 });

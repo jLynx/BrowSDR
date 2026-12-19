@@ -108,6 +108,7 @@ export const connectionMethods = {
 		return this._connectToDevice(device);
 	},
 	async _connectToDevice(this: AppInstance, device: USBDevice, deviceIndex?: number) {
+		this.connectionIssue = null;
 		this.deviceInfoCollapsed = true;
 		this.info.device = null;
 		this.devicePicker.show = false;
@@ -144,10 +145,19 @@ export const connectionMethods = {
 				this.showMsg('Connected to ' + this.info.boardName + retuned);
 				await this.startStream();
 			} else {
+				this.connectionIssue = { title: 'Unable to connect', message: 'Failed to open device.', href: '', linkLabel: '' };
 				this.showMsg('Failed to open device.');
 			}
 		} catch (e) {
-			this.showMsg('Connect Error: ' + errorMessage(e));
+			const message = errorMessage(e);
+			this.connectionIssue = {
+				title: 'Unable to connect',
+				message,
+				href: device.vendorId === 0x0456 && device.productId === 0xb673 && message.includes('WinUSB') ? 'https://zadig.akeo.ie/' : '',
+				linkLabel: 'Open Zadig driver installer',
+			};
+			console.error('SDR connection failed:', message);
+			this.showMsg('Connect Error: ' + message);
 		}
 	},
 
@@ -158,6 +168,7 @@ export const connectionMethods = {
 		return this._connectMock();
 	},
 	async _connectMock(this: AppInstance) {
+		this.connectionIssue = null;
 		this.deviceInfoCollapsed = true;
 		this.info.device = null;
 		if (!import.meta.env.DEV || !this.backend) return;
@@ -196,6 +207,7 @@ export const connectionMethods = {
 		return this._disconnectReceiver();
 	},
 	async _disconnectReceiver(this: AppInstance) {
+		this.connectionIssue = null;
 		this.deviceInfoCollapsed = true;
 		this.info.device = null;
 		this.stopBleScan();

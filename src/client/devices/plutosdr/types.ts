@@ -54,6 +54,7 @@ export interface IiodUsbInterface {
 /** A receive stream on its own pipe; `done` settles once its last READBUF reply is consumed. */
 export interface PlutoRxSession {
 	pipe: IiodPipe;
+	callback: (data: ArrayBufferView) => void;
 	done: Promise<void>;
 	error?: Error;
 }

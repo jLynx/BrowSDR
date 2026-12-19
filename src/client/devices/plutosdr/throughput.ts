@@ -1,5 +1,5 @@
 /** Received rate below this fraction of the configured rate means the device dropped samples. */
-const SHORTFALL_RATIO = 0.99;
+const SHORTFALL_RATIO = 0.995;
 
 function msps(rate: number): string {
 	return (rate / 1e6).toFixed(2);

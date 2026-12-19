@@ -33,6 +33,7 @@ export function createAppData() {
 	return {
 		backend: null as Remote<Backend> | null,
 		usbCapabilityIssue: null as CapabilityIssue | null,
+		connectionIssue: null as CapabilityIssue | null,
 		connected: false,
 		...createReplayState(),
 		running: false,

@@ -83,6 +83,13 @@ export class IiodPipe {
 			});
 			try {
 				return await Promise.race([task(), timeout]);
+			} catch (error) {
+				if (error instanceof Error && error.name === 'NetworkError')
+					throw new Error(
+						`PlutoSDR: ${label} on USB pipe ${this.endpoints.pipeId} failed: ${error.message} Reconnect it and try a different PC USB port if the error repeats.`,
+						{ cause: error },
+					);
+				throw error;
 			} finally {
 				clearTimeout(timer);
 			}

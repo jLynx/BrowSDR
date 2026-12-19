@@ -10,7 +10,7 @@ const PACKET = 512;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export function plutoXml({ chip = 'ad9363a', format = 'le:S12/16&gt;&gt;0' } = {}) {
+export function plutoXml({ chip = 'ad9363a', format = 'le:S12/16&gt;&gt;0', receivers = 1 } = {}) {
 	const rxChannel = (id, index) =>
 		`<channel id="${id}" type="input" ><scan-element index="${index}" format="${format}" scale="1.000000" />` +
 		`<attribute name="calibscale" filename="in_${id}_calibscale" /></channel>`;
@@ -30,6 +30,9 @@ export function plutoXml({ chip = 'ad9363a', format = 'le:S12/16&gt;&gt;0' } = {
 			.map((name) => `<attribute name="${name}" filename="in_voltage0_${name}" />`)
 			.join('') +
 		'</channel>' +
+		(receivers === 2
+			? '<channel id="voltage1" type="input" ><attribute name="hardwaregain_available" /><attribute name="hardwaregain" /><attribute name="gain_control_mode" /></channel>'
+			: '') +
 		'<channel id="altvoltage0" name="RX_LO" type="output" ><attribute name="frequency" filename="out_altvoltage0_RX_LO_frequency" />' +
 		'<attribute name="frequency_available" filename="out_altvoltage0_RX_LO_frequency_available" /></channel>' +
 		'<channel id="out" type="input" ><attribute name="voltage_filter_fir_en" filename="in_out_voltage_filter_fir_en" /></channel>' +
@@ -38,6 +41,7 @@ export function plutoXml({ chip = 'ad9363a', format = 'le:S12/16&gt;&gt;0' } = {
 		'<device id="iio:device1" name="xadc" ><channel id="temp0" type="input" ><attribute name="raw" filename="in_temp0_raw" /></channel></device>' +
 		// Listed out of scan order: buffer mask bits must follow the scan index.
 		`<device id="iio:device3" name="cf-ad9361-lpc" >${rxChannel('voltage1', 1)}${rxChannel('voltage0', 0)}` +
+		(receivers === 2 ? rxChannel('voltage3', 3) + rxChannel('voltage2', 2) : '') +
 		'<buffer-attribute name="data_available" /></device>' +
 		'</context>'
 	);
@@ -110,6 +114,9 @@ export function createPluto({
 		['iio:device0 INPUT voltage0 sampling_frequency', '520833'],
 		['iio:device0 INPUT voltage0 rf_bandwidth', '18000000'],
 		['iio:device0 INPUT out voltage_filter_fir_en', '1'],
+		['iio:device0 INPUT voltage1 hardwaregain_available', '[-10 1 62]'],
+		['iio:device0 INPUT voltage1 hardwaregain', '40.000000 dB'],
+		['iio:device0 INPUT voltage1 gain_control_mode', 'slow_attack'],
 	]);
 	// Gain tables, and so hardwaregain_available, depend on the RX LO band.
 	const gainRange = () =>
@@ -167,9 +174,12 @@ export function createPluto({
 		for (let sent = 0; sent < bytes;) {
 			const length = Math.min(chunkBytes, bytes - sent);
 			const data = new Int16Array(length / 2);
-			for (let i = 0; i < data.length; i += 2) data.set(rawSample(state.sampleCounter++), i);
+			for (let i = 0; i < data.length; i += 2) {
+				const sample = rawSample(state.sampleCounter++);
+				data.set(state.opened?.mask === '0000000c' ? sample.map((value) => -value) : sample, i);
+			}
 			send(id, `${length}\n`);
-			if (sent === 0) send(id, '00000003\n');
+			if (sent === 0) send(id, `${state.opened?.mask ?? '00000003'}\n`);
 			send(id, new Uint8Array(data.buffer));
 			sent += length;
 		}
@@ -187,7 +197,13 @@ export function createPluto({
 		if (key.endsWith('voltage_filter_fir_en') && Number(attributes.get('iio:device0 INPUT voltage0 sampling_frequency')) < 25e6 / 12)
 			return send(id, '-22\n');
 		// The AD936x rejects a manual gain outside the current band's gain table.
-		const [low, , high] = gainRange().replace(/[[\]]/g, '').trim().split(/\s+/).map(Number);
+		const [low, , high] = (
+			key.includes('INPUT voltage1 ') ? attributes.get('iio:device0 INPUT voltage1 hardwaregain_available') : gainRange()
+		)
+			.replace(/[[\]]/g, '')
+			.trim()
+			.split(/\s+/)
+			.map(Number);
 		if (key.endsWith('hardwaregain') && (Number(parsed) < low || Number(parsed) > high)) return send(id, '-22\n');
 		attributes.set(key, parsed);
 		send(id, `${value.length}\n`);
@@ -207,7 +223,7 @@ export function createPluto({
 				return send(id, '\n');
 			case 'READ': {
 				const key = words.slice(1).join(' ');
-				const value = key.endsWith('hardwaregain_available') ? gainRange() : attributes.get(key);
+				const value = key === 'iio:device0 INPUT voltage0 hardwaregain_available' ? gainRange() : attributes.get(key);
 				if (value === undefined) return send(id, '-2\n');
 				send(id, `${value.length + 1}\n`);
 				return send(id, `${value}\0\n`);

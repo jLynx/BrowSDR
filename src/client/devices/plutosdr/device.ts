@@ -8,7 +8,7 @@ import { IiodPipe } from './iiod';
 import { convertIq, isSupportedSampleFormat } from './samples';
 import { PlutoThroughput } from './throughput';
 import type { IioAttributeTarget, IioChannel, IioContext, IioDevice, IioSampleFormat, IiodUsbInterface, PlutoRxSession } from './types';
-import { closePipe, findIiodInterface, openPipe, resetPipes } from './usb';
+import { closePipe, findIiodInterface, openPipe, resetPipes, usbOperation } from './usb';
 
 /*
 PlutoSDR (ADALM-PLUTO) and compatible AD936x boards over WebUSB.
@@ -59,8 +59,8 @@ function formatMhz(hz: number): string {
 
 export class PlutoSdrDevice implements SdrDevice {
 	readonly deviceType = 'plutosdr';
-	// 2.4 MSPS and above run without a custom FIR; USB 2.0 carries 16-bit IQ continuously to about 6 MSPS.
-	readonly sampleRates = [2400000, 3000000, 4000000, 5000000, 6000000];
+	// Native 16-bit USB containers: RX1 sustained 7.8 MSPS (31.2 MB/s) on the tested PlutoSky R2.
+	readonly sampleRates = [2400000, 3000000, 4000000, 5000000, 6000000, 7000000, 7400000, 7500000, 7680000, 7800000];
 	readonly nativeIqBits = 12;
 	private iqBits: 8 | 12 | 16 = 12;
 	get sampleFormat() {
@@ -82,6 +82,8 @@ export class PlutoSdrDevice implements SdrDevice {
 	private phy!: IioDevice;
 	private rx!: IioDevice;
 	private rxChannels: IioChannel[] = [];
+	private rxChannelPairs: IioChannel[][] = [];
+	private rxChannel = 0;
 	private rxFormat!: IioSampleFormat;
 	private loRange = DEFAULT_LO_RANGE;
 	private gainRange: [number, number] | null = null;
@@ -109,17 +111,20 @@ export class PlutoSdrDevice implements SdrDevice {
 
 	async open(device: USBDevice): Promise<void> {
 		this.usb = device;
-		await device.open();
+		if (import.meta.env.DEV) console.log('PlutoSDR: opening USB device');
+		await usbOperation('opening USB device', () => device.open());
 		// Other interfaces (network, storage, console) may be bound to OS drivers: keep the active configuration.
-		if (!device.configuration) await device.selectConfiguration(1);
+		if (!device.configuration) await usbOperation('selecting USB configuration', () => device.selectConfiguration(1));
 		const usbInterface = findIiodInterface(device);
 		if (!usbInterface) throw new Error('PlutoSDR: no IIO USB interface found. Update the device firmware and reconnect it.');
 		if (usbInterface.pipes.length < 2) throw new Error('PlutoSDR: the IIO USB interface needs at least two pipes');
-		await device.claimInterface(usbInterface.interfaceNumber);
+		if (import.meta.env.DEV) console.log(`PlutoSDR: claiming IIO interface ${usbInterface.interfaceNumber}`);
+		await usbOperation('claiming IIO interface', () => device.claimInterface(usbInterface.interfaceNumber));
 		this.usbInterface = usbInterface;
 		await resetPipes(device, usbInterface);
 		for (const pipe of usbInterface.pipes) await openPipe(device, usbInterface, pipe);
 		[this.control, ...this.streamPipes] = usbInterface.pipes.map((pipe) => new IiodPipe(device, pipe));
+		if (import.meta.env.DEV) console.log('PlutoSDR: reading IIOD context');
 		this.iiodVersion = await this.control.version();
 		this.context = parseIioContext(await this.control.printContext());
 		this.bindReceiver(this.context);
@@ -146,9 +151,28 @@ export class PlutoSdrDevice implements SdrDevice {
 		this.rx = rx;
 		this.rxChannels = channels;
 		this.rxFormat = format;
+		this.rxChannelPairs = [channels];
+		this.rxChannel = 0;
+		const second = [findChannel(rx, 'voltage2', false), findChannel(rx, 'voltage3', false)];
+		const secondPath = findChannel(phy, 'voltage1', false);
+		const control = this.gainControls.findIndex((gain) => gain.name === 'RX Channel');
+		if (control >= 0) this.gainControls.splice(control, 1);
+		if (
+			secondPath?.attributes.includes('hardwaregain') &&
+			secondPath.attributes.includes('gain_control_mode') &&
+			second.every((channel): channel is IioChannel => channel?.scanIndex !== null && channel?.format === channels[0].format)
+		) {
+			this.rxChannelPairs.push(second);
+			this.gainControls.unshift({ name: 'RX Channel', min: 0, max: 1, step: 1, default: 0, labels: ['RX1', 'RX2'], type: 'select' });
+		}
 	}
 
 	private get rxPath(): IioChannel {
+		return findChannel(this.phy, `voltage${this.rxChannel}`, false)!;
+	}
+
+	/** Sample rate and analog bandwidth are shared by both AD936x receivers. */
+	private get primaryRxPath(): IioChannel {
 		return findChannel(this.phy, 'voltage0', false)!;
 	}
 
@@ -178,12 +202,12 @@ export class PlutoSdrDevice implements SdrDevice {
 		const { usb, usbInterface } = this;
 		if (usb && usbInterface) {
 			await resetPipes(usb, usbInterface).catch(() => {});
-			await usb.releaseInterface(usbInterface.interfaceNumber).catch(() => {});
+			await usbOperation('releasing IIO interface', () => usb.releaseInterface(usbInterface.interfaceNumber)).catch(() => {});
 		}
 		this.control = undefined;
 		this.streamPipes = [];
 		try {
-			await usb?.close();
+			if (usb) await usbOperation('closing USB device', () => usb.close(), 1000);
 		} catch {
 			/* Best-effort cleanup or optional capability; retain the current state if unavailable. */
 		}
@@ -210,8 +234,8 @@ export class PlutoSdrDevice implements SdrDevice {
 	setSampleRate(rate: number): Promise<void> {
 		return this.serialized(async () => {
 			await this.disableFir();
-			await this.write(this.rxPath, 'sampling_frequency', Math.round(rate));
-			await this.write(this.rxPath, 'rf_bandwidth', Math.round(clamp(rate, RF_BANDWIDTH_RANGE)));
+			await this.write(this.primaryRxPath, 'sampling_frequency', Math.round(rate));
+			await this.write(this.primaryRxPath, 'rf_bandwidth', Math.round(clamp(rate, RF_BANDWIDTH_RANGE)));
 			this.sampleRate = rate;
 		});
 	}
@@ -226,8 +250,8 @@ export class PlutoSdrDevice implements SdrDevice {
 				: null;
 		if (!target || (await this.read(target)) === '0') return;
 		// As libad9361 does: leave FIR-only rates before disabling the filter.
-		const current = Number(await this.read({ device: this.phy, channel: this.rxPath, attribute: 'sampling_frequency' }));
-		if (current <= MIN_RATE_WITHOUT_FIR) await this.write(this.rxPath, 'sampling_frequency', 3000000);
+		const current = Number(await this.read({ device: this.phy, channel: this.primaryRxPath, attribute: 'sampling_frequency' }));
+		if (current <= MIN_RATE_WITHOUT_FIR) await this.write(this.primaryRxPath, 'sampling_frequency', 3000000);
 		await this.pipe.writeAttribute(target, 0);
 	}
 
@@ -246,7 +270,7 @@ export class PlutoSdrDevice implements SdrDevice {
 	}
 
 	setGain(name: string, value: number): Promise<void> {
-		return this.serialized(() => this.applyGain(name, value));
+		return this.setGains({ [name]: value });
 	}
 
 	private async applyGain(name: string, value: number): Promise<void> {
@@ -272,11 +296,48 @@ export class PlutoSdrDevice implements SdrDevice {
 
 	setGains(gains: Record<string, number>): Promise<void> {
 		return this.serialized(async () => {
+			const previous = { channel: this.rxChannel, gain: this.gain, mode: this.gainMode };
+			const channel = gains['RX Channel'] ?? previous.channel;
+			if (gains['RX Channel'] !== undefined && (!Number.isInteger(channel) || !this.rxChannelPairs[channel]))
+				throw new Error(`PlutoSDR: unsupported RX channel ${channel + 1}`);
 			if (gains['IQ Precision'] !== undefined) this.setIqPrecision(gains['IQ Precision']);
-			if (gains.RF !== undefined) this.gain = gains.RF;
-			if (gains['Gain Mode'] !== undefined) await this.applyGain('Gain Mode', gains['Gain Mode']);
-			else if (this.gainMode === 0) await this.applyManualGain();
+			const switching = channel !== previous.channel;
+			const callback = switching ? this.session?.callback : undefined;
+			try {
+				if (callback) await this.stop();
+				if (switching) this.selectRxChannel(channel);
+				if (gains.RF !== undefined) this.gain = gains.RF;
+				if (gains['Gain Mode'] !== undefined) await this.applyGain('Gain Mode', gains['Gain Mode']);
+				else if (switching && this.gainMode !== null) await this.applyGain('Gain Mode', this.gainMode);
+				else if (this.gainMode === 0) await this.applyManualGain();
+				if (callback) await this.start(callback);
+			} catch (error) {
+				if (switching) await this.restoreRxChannel(previous, callback);
+				throw error;
+			}
 		});
+	}
+
+	private selectRxChannel(channel: number): void {
+		this.rxChannel = channel;
+		this.rxChannels = this.rxChannelPairs[channel];
+		this.gainRange = null;
+	}
+
+	private async restoreRxChannel(
+		previous: { channel: number; gain: number; mode: number | null },
+		callback?: (data: ArrayBufferView) => void,
+	): Promise<void> {
+		try {
+			await this.stop();
+			this.selectRxChannel(previous.channel);
+			this.gain = previous.gain;
+			this.gainMode = previous.mode;
+			if (previous.mode !== null) await this.applyGain('Gain Mode', previous.mode);
+			if (callback) await this.start(callback);
+		} catch (error) {
+			console.error('PlutoSDR: failed to restore previous RX channel:', errorMessage(error));
+		}
 	}
 
 	/** Host-side only: USB always carries 16-bit words, and the DSP format is fixed while receiving. */
@@ -305,7 +366,7 @@ export class PlutoSdrDevice implements SdrDevice {
 		if (!this.control) throw new Error('PlutoSDR is not connected');
 		const pipe = this.streamPipes[0];
 		if (!pipe) throw new Error('PlutoSDR: USB streaming failed earlier in this session. Reconnect the PlutoSDR.');
-		const session: PlutoRxSession = { pipe, done: Promise.resolve() };
+		const session: PlutoRxSession = { pipe, done: Promise.resolve(), callback };
 		this.session = session;
 		try {
 			const samples = plutoBlockSamples(this.sampleRate);
@@ -404,7 +465,7 @@ export class PlutoSdrDevice implements SdrDevice {
 		const maskWords = Math.ceil(this.rx.channels.length / 32);
 		const throughput = new PlutoThroughput(this.sampleRate, (summary, shortfall) => {
 			if (shortfall) console.warn(`${summary}. Samples were dropped; try a lower sample rate.`);
-			else if (import.meta.env.DEV) console.info(summary);
+			else if (import.meta.env.DEV) console.log(summary);
 		});
 		const queue: Array<Promise<Uint8Array[]>> = [];
 		const request = () => {

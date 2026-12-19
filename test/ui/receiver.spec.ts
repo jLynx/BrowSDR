@@ -11,6 +11,7 @@ import type { AppInstance } from '@/app/core/receiver.types';
 let wrapper: VueWrapper;
 
 afterEach(() => {
+	vi.useRealTimers();
 	wrapper?.unmount();
 	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
@@ -18,6 +19,32 @@ afterEach(() => {
 });
 
 describe('receiver uses the shared UI', () => {
+	it('keeps driver guidance visible after the connection toast expires and clears it on a successful retry', async () => {
+		vi.useFakeTimers();
+		wrapper = mount(ReceiverView);
+		const message =
+			'PlutoSDR: claiming IIO interface failed. If its driver is missing or not WinUSB, install WinUSB on the IIO interface only.';
+		const backend = {
+			open: vi.fn().mockRejectedValueOnce(new Error(message)).mockResolvedValue(true),
+			info: vi.fn().mockResolvedValue({ name: 'PlutoSDR' }),
+			getDeviceCapabilities: vi.fn().mockResolvedValue(null),
+		};
+		await wrapper.setData({ backend });
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.spyOn(wrapper.vm, '_initAudioCtx').mockImplementation(() => {});
+		vi.spyOn(wrapper.vm, 'startStream').mockResolvedValue(undefined);
+		const usb = { vendorId: 0x0456, productId: 0xb673 } as USBDevice;
+		await wrapper.vm._connectToDevice(usb);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(wrapper.vm.snackbar.show).toBe(false);
+		expect(wrapper.get('.ui-notice').text()).toContain(message);
+		expect(wrapper.get('.ui-notice a').attributes('href')).toBe('https://zadig.akeo.ie/');
+		await wrapper.vm._connectToDevice(usb);
+		expect(wrapper.vm.connected).toBe(true);
+		expect(wrapper.find('.ui-notice').exists()).toBe(false);
+		vi.useRealTimers();
+	});
+
 	it.each([
 		{ name: 'LimeSDR-USB', serial: '0009083401871437', firmware: '4', gateware: '2.22' },
 		{ name: 'HackRF One', serial: '00000000000000000000000012345678', firmware: '2024.02.1', hardware: 'r9', apiVersion: '1.07' },

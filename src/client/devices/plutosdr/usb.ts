@@ -13,6 +13,37 @@ const USB_CLASS_COMM = 0x02;
 const IIO_USD_CMD_RESET_PIPES = 0;
 const IIO_USD_CMD_OPEN_PIPE = 1;
 const IIO_USD_CMD_CLOSE_PIPE = 2;
+const WINDOWS_DRIVER_HELP =
+	'On Windows, check the IIO interface driver. If it is missing or not WinUSB, use Zadig to install WinUSB on the IIO interface only (usually Interface 5), then reconnect. Close other applications using the device.';
+
+/** WebUSB setup and cleanup can remain pending when Windows has no IIO driver. */
+export async function usbOperation<T>(label: string, operation: () => Promise<T>, timeoutMs = 5000): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([
+			operation(),
+			new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error(`PlutoSDR: ${label} timed out. ${WINDOWS_DRIVER_HELP}`)), timeoutMs);
+			}),
+		]);
+	} catch (error) {
+		// Chrome cannot inspect Windows driver bindings. A failed claim warrants a driver check,
+		// while transfer errors after a successful claim should retain USB-port troubleshooting.
+		if (
+			error instanceof Error &&
+			(/access denied/i.test(error.message) ||
+				(label === 'claiming IIO interface' && ['NotFoundError', 'NetworkError'].includes(error.name)))
+		)
+			throw new Error(`PlutoSDR: ${label} failed: ${error.message}. ${WINDOWS_DRIVER_HELP}`, { cause: error });
+		if (error instanceof Error && error.name === 'NetworkError')
+			throw new Error(`PlutoSDR: ${label} failed: ${error.message} Reconnect it and try a different PC USB port if the error repeats.`, {
+				cause: error,
+			});
+		throw error;
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 function pairEndpoints(endpoints: USBEndpoint[]): IiodPipeEndpoints[] {
 	if (endpoints.length < 2 || endpoints.length % 2 || endpoints.some((endpoint) => endpoint.type !== 'bulk')) return [];
@@ -48,13 +79,15 @@ export function findIiodInterface(device: USBDevice): IiodUsbInterface | null {
 }
 
 async function pipeRequest(device: USBDevice, usbInterface: IiodUsbInterface, request: number, pipeId: number): Promise<void> {
-	const result = await device.controlTransferOut({
-		requestType: 'vendor',
-		recipient: 'interface',
-		request,
-		value: pipeId,
-		index: usbInterface.interfaceNumber,
-	});
+	const result = await usbOperation(`IIO pipe request ${request}`, () =>
+		device.controlTransferOut({
+			requestType: 'vendor',
+			recipient: 'interface',
+			request,
+			value: pipeId,
+			index: usbInterface.interfaceNumber,
+		}),
+	);
 	if (result.status !== 'ok') throw new Error(`PlutoSDR: IIO pipe request ${request} failed (${result.status})`);
 }
 
@@ -70,8 +103,8 @@ export function resetPipes(device: USBDevice, usbInterface: IiodUsbInterface): P
  */
 export async function openPipe(device: USBDevice, usbInterface: IiodUsbInterface, pipe: IiodPipeEndpoints): Promise<void> {
 	await pipeRequest(device, usbInterface, IIO_USD_CMD_OPEN_PIPE, pipe.pipeId);
-	await device.clearHalt('in', pipe.inEndpoint).catch(() => {});
-	await device.clearHalt('out', pipe.outEndpoint).catch(() => {});
+	await usbOperation('resetting IIO input endpoint', () => device.clearHalt('in', pipe.inEndpoint)).catch(() => {});
+	await usbOperation('resetting IIO output endpoint', () => device.clearHalt('out', pipe.outEndpoint)).catch(() => {});
 }
 
 export function closePipe(device: USBDevice, usbInterface: IiodUsbInterface, pipeId: number): Promise<void> {

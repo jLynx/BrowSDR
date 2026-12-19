@@ -118,6 +118,7 @@ describe('spectrum cadence across receiver formats', () => {
 		['Airspy HF+', 912000, 65536, 8],
 		['PlutoSDR', 2.4e6, 1 << 20, 4],
 		['PlutoSDR', 6e6, 1 << 20, 4],
+		['PlutoSDR', 7.8e6, 1 << 20, 4],
 	])('sustains 60 FPS on %s at %i Sa/s without reducing the FFT size', (receiver, rate, maximum, sampleBytes) => {
 		// PlutoSDR rows use the driver's own READBUF size.
 		const samples = receiver === 'PlutoSDR' ? plutoBlockSamples(rate) : receiveTransferSize(rate, maximum, sampleBytes) / sampleBytes;

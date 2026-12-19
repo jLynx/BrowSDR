@@ -49,6 +49,7 @@
 					<UiFormRow class="info-row" v-if="connected && remoteMode !== 'client'">
 						<small>{{ info.boardName }}</small>
 					</UiFormRow>
+					<UiNotice v-if="connectionIssue" v-bind="connectionIssue" />
 					<template v-if="remoteMode === 'client' && remoteIqSupported">
 						<UiFormRow label="Decode on" :input-id="receiverId + '-remote-decoding'">
 							<UiSelect :id="receiverId + '-remote-decoding'" v-model="remoteDecoding" @change="applyRemoteDecoding">
@@ -158,6 +159,7 @@
 							<UiLock v-if="remoteMode === 'host' || (remoteMode === 'client' && locks[gc.name])" :locked="locks[gc.name]" :host="remoteMode === 'host'" @toggle="locks[gc.name] = !locks[gc.name]"></UiLock>
 						</UiFormRow>
 						<p v-if="group.name && deviceCapabilities.deviceType === 'limesdr'">Packed 12-bit reduces USB traffic. Use 16-bit unless you need to compare transport performance.</p>
+						<p v-if="group.name && deviceCapabilities.deviceType === 'plutosdr'">8-bit IQ reduces browser memory use. USB still carries 16-bit I and Q, so this setting does not increase the maximum sample rate.</p>
 						</component>
 					</template>
 					<p v-if="deviceCapabilities?.deviceType === 'limesdr' && gains['Receive Mode'] === 1" role="status">USB-only diagnostic: source counters remain active; spectrum and audio are disabled.</p>
