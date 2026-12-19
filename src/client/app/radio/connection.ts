@@ -153,7 +153,7 @@ export const connectionMethods = {
 			this.connectionIssue = {
 				title: 'Unable to connect',
 				message,
-				href: device.vendorId === 0x0456 && device.productId === 0xb673 && message.includes('WinUSB') ? 'https://zadig.akeo.ie/' : '',
+				href: lookupDevice(device)?.type === 'plutosdr' && message.includes('WinUSB') ? 'https://zadig.akeo.ie/' : '',
 				linkLabel: 'Open Zadig driver installer',
 			};
 			console.error('SDR connection failed:', message);

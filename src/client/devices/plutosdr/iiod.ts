@@ -68,6 +68,7 @@ export class IiodPipe {
 	constructor(
 		private readonly usb: USBDevice,
 		readonly endpoints: IiodPipeEndpoints,
+		private readonly controlReadSize = MAX_TRANSFER_BYTES,
 	) {}
 
 	/** Serialize one command/reply exchange; a reply that never arrives poisons the pipe. */
@@ -105,10 +106,10 @@ export class IiodPipe {
 			throw new Error(`PlutoSDR: USB write failed (${result.status})`);
 	}
 
-	private async receive(length: number): Promise<Uint8Array> {
+	private async receive(length: number, sampleData = false): Promise<Uint8Array> {
 		const { inEndpoint, packetSize } = this.endpoints;
 		// Whole packets only: a shorter request overflows when the device sends a full packet.
-		const aligned = Math.min(MAX_TRANSFER_BYTES, Math.ceil(length / packetSize) * packetSize);
+		const aligned = Math.min(sampleData ? MAX_TRANSFER_BYTES : this.controlReadSize, Math.ceil(length / packetSize) * packetSize);
 		const result = await this.usb.transferIn(inEndpoint, aligned);
 		// No clearHalt here: on macOS it aborts transfers on the other pipes. A stalled stream
 		// pipe is retired instead; endpoint resets stay confined to connection setup.
@@ -226,7 +227,7 @@ export class IiodPipe {
 		const maskLine = this.receive(maskWords * 8 + 1);
 		const data: Array<Promise<Uint8Array>> = [];
 		for (let offset = 0; offset < bytes; offset += MAX_TRANSFER_BYTES)
-			data.push(this.receive(Math.min(MAX_TRANSFER_BYTES, bytes - offset)));
+			data.push(this.receive(Math.min(MAX_TRANSFER_BYTES, bytes - offset), true));
 		// After a failure the remaining reads settle unobserved.
 		for (const pending of [sent, lengthLine, maskLine, ...data]) pending.catch(() => {});
 		return this.collectReadbuf(sent, lengthLine, maskLine, data, bytes, maskWords);

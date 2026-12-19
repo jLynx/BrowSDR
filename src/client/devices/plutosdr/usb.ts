@@ -14,7 +14,7 @@ const IIO_USD_CMD_RESET_PIPES = 0;
 const IIO_USD_CMD_OPEN_PIPE = 1;
 const IIO_USD_CMD_CLOSE_PIPE = 2;
 const WINDOWS_DRIVER_HELP =
-	'On Windows, check the IIO interface driver. If it is missing or not WinUSB, use Zadig to install WinUSB on the IIO interface only (usually Interface 5), then reconnect. Close other applications using the device.';
+	'On Windows, check the IIO interface driver. If it is missing or not WinUSB, use Zadig to install WinUSB on the IIO interface only (usually Interface 5; GeekRF TF-card firmware uses Interface 0), then reconnect. Close other applications using the device.';
 
 /** WebUSB setup and cleanup can remain pending when Windows has no IIO driver. */
 export async function usbOperation<T>(label: string, operation: () => Promise<T>, timeoutMs = 5000): Promise<T> {

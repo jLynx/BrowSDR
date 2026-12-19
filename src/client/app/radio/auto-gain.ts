@@ -3,6 +3,7 @@ import type { AppInstance } from '@/app/core/receiver.types';
 import { nextLimeGain } from '@/radio/lime-auto-gain';
 import type { LimeGains, HackRFGains, DeviceCapabilities, RxLevel, AutoGainMode } from '@/radio/types';
 import { createHackRFGainAdjustment } from '@/radio/hackrf-auto-gain';
+import { nextPlutoGain } from '@/radio/pluto-auto-gain';
 
 const gainOptions = [
 	{
@@ -20,9 +21,10 @@ export const autoGainMethods = {
 		return gainOptions;
 	},
 	autoGainSupported(this: AppInstance) {
-		return this.gains['Receive Mode'] !== 1 && ['limesdr', 'hackrf'].includes(this.deviceCapabilities?.deviceType ?? '');
+		return this.gains['Receive Mode'] !== 1 && ['limesdr', 'hackrf', 'plutosdr'].includes(this.deviceCapabilities?.deviceType ?? '');
 	},
 	autoGainControls(this: AppInstance) {
+		if (this.deviceCapabilities?.deviceType === 'plutosdr') return 'RF gain in Manual mode';
 		return this.deviceCapabilities?.deviceType === 'hackrf' ? 'LNA, VGA and RF amplifier' : 'LNA, TIA and PGA';
 	},
 	cancelAutoGain(this: AppInstance) {
@@ -31,8 +33,8 @@ export const autoGainMethods = {
 	},
 	async autoSetGains(this: AppInstance, mode: AutoGainMode = 'balanced') {
 		if (!canAdjustGains(this)) return;
-		const isHackrf = this.deviceCapabilities?.deviceType === 'hackrf';
-		const names = isHackrf ? ['Amp (14dB)', 'LNA', 'VGA'] : ['LNA', 'TIA', 'PGA'];
+		const strategy = autoGainStrategy(this.deviceCapabilities?.deviceType, mode);
+		const { names, maxSteps } = strategy;
 		const original: Record<string, number> = Object.fromEntries(names.map((name) => [name, this.gains[name]]));
 		let applied = { ...original };
 		const capabilities = this.deviceCapabilities;
@@ -46,17 +48,16 @@ export const autoGainMethods = {
 		try {
 			// Allow any pending manual gain command to finish before sampling.
 			await this.backend.setGains(original);
+			const plutoLimits = await preparePlutoGain.call(this, applied, valid);
 			if (startWithMinimumGain(capabilities, applied)) {
 				await applyGainChanges.call(this, names, { ...applied, LNA: 0, VGA: 0 }, applied, valid);
 			}
 			let after = Date.now() + 150;
 			let stable = 0;
-			const adjustHackrf = createHackRFGainAdjustment(mode);
-			const maxSteps = isHackrf ? 40 : 14;
 			for (let step = 0; step < maxSteps; step++) {
 				const level = await measure(after);
 				this.autoGain.level = level;
-				const next = isHackrf ? adjustHackrf(applied as HackRFGains, level) : nextLimeGain(applied as LimeGains, level, mode);
+				const next = strategy.adjust(applied, level, plutoLimits);
 				const nextGains = next.gains as Record<string, number>;
 				this.autoGain.status = next.reason;
 				if (next.done) {
@@ -98,6 +99,39 @@ export const autoGainMethods = {
 		}
 	},
 };
+
+function autoGainStrategy(deviceType: string | undefined, mode: AutoGainMode) {
+	if (deviceType === 'plutosdr')
+		return {
+			names: ['RF', 'Gain Mode'],
+			maxSteps: 40,
+			adjust: (gains: Record<string, number>, level: RxLevel, limits: [number, number]) => nextPlutoGain(gains, level, mode, limits),
+		};
+	if (deviceType === 'hackrf') {
+		const adjust = createHackRFGainAdjustment(mode);
+		return {
+			names: ['Amp (14dB)', 'LNA', 'VGA'],
+			maxSteps: 40,
+			adjust: (gains: Record<string, number>, level: RxLevel) => adjust(gains as HackRFGains, level),
+		};
+	}
+	return {
+		names: ['LNA', 'TIA', 'PGA'],
+		maxSteps: 14,
+		adjust: (gains: Record<string, number>, level: RxLevel) => nextLimeGain(gains as LimeGains, level, mode),
+	};
+}
+
+async function preparePlutoGain(this: AppInstance, applied: Record<string, number>, valid: () => boolean): Promise<[number, number]> {
+	if (this.deviceCapabilities?.deviceType !== 'plutosdr') return [0, 73];
+	if (this.autoGain.cancelled || !valid()) throw new Error('Adjustment cancelled');
+	await this.backend.setGain('Gain Mode', 0);
+	applied['Gain Mode'] = 0;
+	if (this.autoGain.cancelled || !valid()) throw new Error('Adjustment cancelled');
+	const capabilities = await this.backend.getDeviceCapabilities();
+	const control = capabilities?.gainControls.find(({ name }) => name === 'RF');
+	return control ? [control.min, control.max] : [0, 73];
+}
 
 function createLevelMeasurement(this: AppInstance, valid: () => boolean) {
 	const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

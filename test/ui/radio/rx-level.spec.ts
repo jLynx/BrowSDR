@@ -24,35 +24,38 @@ it('keeps slider scales and the unedited bound fixed, including at crossing limi
 	wrapper.unmount();
 });
 
-it('polls raw levels, clears stale readings and stops polling on unmount', async () => {
-	vi.useFakeTimers();
-	const getRxLevel = vi
-		.fn()
-		.mockImplementation(() => Promise.resolve({ timestamp: Date.now(), peakDbfs: -6, rmsDbfs: -22, clippedFraction: 0.001 }));
-	const receiver = reactive({
-		running: true,
-		radio: { sampleRate: 5e6 },
-		remoteMode: 'none',
-		deviceCapabilities: { deviceType: 'hackrf' },
-		gains: {},
-		backend: { getRxLevel },
-	});
-	const wrapper = mount(RxLevel, { global: { provide: { receiver } } });
-	await vi.advanceTimersByTimeAsync(250);
-	expect(wrapper.text()).toContain('RX peak 50%');
-	expect(wrapper.text()).toContain('Near-clipped 0.100%');
-	expect(wrapper.text()).toContain('ADC overload');
-	getRxLevel.mockResolvedValue({ timestamp: Date.now() - 2000, peakDbfs: -6 });
-	await vi.advanceTimersByTimeAsync(250);
-	expect(wrapper.text()).toContain('waiting for samples');
-	receiver.running = false;
-	await nextTick();
-	expect(wrapper.text()).toContain('reception stopped');
-	wrapper.unmount();
-	const count = getRxLevel.mock.calls.length;
-	await vi.advanceTimersByTimeAsync(1000);
-	expect(getRxLevel).toHaveBeenCalledTimes(count);
-});
+it.each(['hackrf', 'limesdr', 'plutosdr'])(
+	'polls %s raw levels, clears stale readings and stops polling on unmount',
+	async (deviceType) => {
+		vi.useFakeTimers();
+		const getRxLevel = vi
+			.fn()
+			.mockImplementation(() => Promise.resolve({ timestamp: Date.now(), peakDbfs: -6, rmsDbfs: -22, clippedFraction: 0.001 }));
+		const receiver = reactive({
+			running: true,
+			radio: { sampleRate: 5e6 },
+			remoteMode: 'none',
+			deviceCapabilities: { deviceType },
+			gains: {},
+			backend: { getRxLevel },
+		});
+		const wrapper = mount(RxLevel, { global: { provide: { receiver } } });
+		await vi.advanceTimersByTimeAsync(250);
+		expect(wrapper.text()).toContain('RX peak 50%');
+		expect(wrapper.text()).toContain('Near-clipped 0.100%');
+		expect(wrapper.text()).toContain('ADC overload');
+		getRxLevel.mockResolvedValue({ timestamp: Date.now() - 2000, peakDbfs: -6 });
+		await vi.advanceTimersByTimeAsync(250);
+		expect(wrapper.text()).toContain('waiting for samples');
+		receiver.running = false;
+		await nextTick();
+		expect(wrapper.text()).toContain('reception stopped');
+		wrapper.unmount();
+		const count = getRxLevel.mock.calls.length;
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(getRxLevel).toHaveBeenCalledTimes(count);
+	},
+);
 
 it('sets contrast only when requested and holds it across signal and gain changes', async () => {
 	const receiver = reactive({

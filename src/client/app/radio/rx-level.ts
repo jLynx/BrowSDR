@@ -41,12 +41,21 @@ export default defineComponent({
 			}
 		}
 		watch(
-			() => [receiver.running, receiver.radio.sampleRate, receiver.remoteMode, receiver.deviceCapabilities, receiver.gains['Receive Mode']],
+			() => [
+				receiver.running,
+				receiver.radio.sampleRate,
+				receiver.radio.centerFreq,
+				receiver.remoteMode,
+				receiver.deviceCapabilities,
+				receiver.gains['Receive Mode'],
+				receiver.gains['RX Channel'],
+			],
 			() => {
 				generation++;
 				level.value = null;
 				clearInterval(timer);
-				supported.value = receiver.remoteMode !== 'client' && ['hackrf', 'limesdr'].includes(receiver.deviceCapabilities?.deviceType ?? '');
+				supported.value =
+					receiver.remoteMode !== 'client' && ['hackrf', 'limesdr', 'plutosdr'].includes(receiver.deviceCapabilities?.deviceType ?? '');
 				if (supported.value && receiver.running && receiver.gains['Receive Mode'] !== 1) timer = setInterval(() => void poll(), 250);
 			},
 			{ immediate: true },

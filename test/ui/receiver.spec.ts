@@ -19,31 +19,59 @@ afterEach(() => {
 });
 
 describe('receiver uses the shared UI', () => {
-	it('keeps driver guidance visible after the connection toast expires and clears it on a successful retry', async () => {
-		vi.useFakeTimers();
+	it.each([1, 2, 3])('hides Pluto RF gain in AGC mode %s and restores its value in Manual mode', async (mode) => {
 		wrapper = mount(ReceiverView);
-		const message =
-			'PlutoSDR: claiming IIO interface failed. If its driver is missing or not WinUSB, install WinUSB on the IIO interface only.';
-		const backend = {
-			open: vi.fn().mockRejectedValueOnce(new Error(message)).mockResolvedValue(true),
-			info: vi.fn().mockResolvedValue({ name: 'PlutoSDR' }),
-			getDeviceCapabilities: vi.fn().mockResolvedValue(null),
-		};
-		await wrapper.setData({ backend });
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-		vi.spyOn(wrapper.vm, '_initAudioCtx').mockImplementation(() => {});
-		vi.spyOn(wrapper.vm, 'startStream').mockResolvedValue(undefined);
-		const usb = { vendorId: 0x0456, productId: 0xb673 } as USBDevice;
-		await wrapper.vm._connectToDevice(usb);
-		await vi.advanceTimersByTimeAsync(3000);
-		expect(wrapper.vm.snackbar.show).toBe(false);
-		expect(wrapper.get('.ui-notice').text()).toContain(message);
-		expect(wrapper.get('.ui-notice a').attributes('href')).toBe('https://zadig.akeo.ie/');
-		await wrapper.vm._connectToDevice(usb);
-		expect(wrapper.vm.connected).toBe(true);
-		expect(wrapper.find('.ui-notice').exists()).toBe(false);
-		vi.useRealTimers();
+		await wrapper.setData({
+			deviceCapabilities: {
+				deviceType: 'plutosdr',
+				sampleRates: [6000000],
+				gainControls: [
+					{ name: 'Gain Mode', type: 'select', labels: ['Manual', 'Slow AGC', 'Fast AGC', 'Hybrid AGC'] },
+					{ name: 'RF', type: 'slider', min: 0, max: 73, step: 1, default: 40 },
+				],
+			},
+			gains: { 'Gain Mode': 0, RF: 40 },
+		});
+		const slider = wrapper.get('input[aria-label="RF Gain"]');
+		const selector = wrapper.get('select[aria-label="Gain Mode"]');
+		expect(slider.isVisible()).toBe(true);
+		await selector.setValue(String(mode));
+		expect(wrapper.vm.gains['Gain Mode']).toBe(mode);
+		expect(wrapper.find('input[aria-label="RF Gain"]').exists()).toBe(false);
+		expect(wrapper.vm.gains.RF).toBe(40);
+		await wrapper.get('select[aria-label="Gain Mode"]').setValue('0');
+		expect(wrapper.get('input[aria-label="RF Gain"]').isVisible()).toBe(true);
+		expect((wrapper.get('input[aria-label="RF Gain"]').element as HTMLInputElement).value).toBe('40');
 	});
+
+	it.each([0xb673, 0xb671])(
+		'keeps driver guidance visible for Pluto USB product %s after the toast expires and clears it on retry',
+		async (productId) => {
+			vi.useFakeTimers();
+			wrapper = mount(ReceiverView);
+			const message =
+				'PlutoSDR: claiming IIO interface failed. If its driver is missing or not WinUSB, install WinUSB on the IIO interface only.';
+			const backend = {
+				open: vi.fn().mockRejectedValueOnce(new Error(message)).mockResolvedValue(true),
+				info: vi.fn().mockResolvedValue({ name: 'PlutoSDR' }),
+				getDeviceCapabilities: vi.fn().mockResolvedValue(null),
+			};
+			await wrapper.setData({ backend });
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.spyOn(wrapper.vm, '_initAudioCtx').mockImplementation(() => {});
+			vi.spyOn(wrapper.vm, 'startStream').mockResolvedValue(undefined);
+			const usb = { vendorId: 0x0456, productId } as USBDevice;
+			await wrapper.vm._connectToDevice(usb);
+			await vi.advanceTimersByTimeAsync(3000);
+			expect(wrapper.vm.snackbar.show).toBe(false);
+			expect(wrapper.get('.ui-notice').text()).toContain(message);
+			expect(wrapper.get('.ui-notice a').attributes('href')).toBe('https://zadig.akeo.ie/');
+			await wrapper.vm._connectToDevice(usb);
+			expect(wrapper.vm.connected).toBe(true);
+			expect(wrapper.find('.ui-notice').exists()).toBe(false);
+			vi.useRealTimers();
+		},
+	);
 
 	it.each([
 		{ name: 'LimeSDR-USB', serial: '0009083401871437', firmware: '4', gateware: '2.22' },

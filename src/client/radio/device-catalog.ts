@@ -1,4 +1,5 @@
 import type { DeviceCatalogEntry } from './types';
+import { PLUTO_USB_FILTERS } from '@/devices/plutosdr/identity';
 /**
  * Lightweight device catalog for the main thread.
  * Contains only USB VID/PID filters and display names — no driver code.
@@ -86,7 +87,7 @@ export const DEVICE_CATALOG: DeviceCatalogEntry[] = [
 	{
 		type: 'plutosdr',
 		name: 'PlutoSDR',
-		filters: [{ vendorId: 0x0456, productId: 0xb673 }],
+		filters: PLUTO_USB_FILTERS,
 	},
 ];
 

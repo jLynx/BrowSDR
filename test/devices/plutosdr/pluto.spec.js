@@ -42,8 +42,8 @@ async function receive(device, blocks, onBlock = () => {}) {
 const pipeRequest = (request, value) => ({ requestType: 'vendor', recipient: 'interface', request, value, index: 5 });
 
 describe('PlutoSDR device detection', () => {
-	it('maps the ADALM-PLUTO USB ID to the plutosdr driver on both threads', () => {
-		const usb = { vendorId: 0x0456, productId: 0xb673 };
+	it.each([0xb673, 0xb671])('maps Pluto-compatible USB product %s to the plutosdr driver on both threads', (productId) => {
+		const usb = { vendorId: 0x0456, productId };
 		expect(lookupDevice(usb)?.type).toBe('plutosdr');
 		expect(detectDevice(usb)?.type).toBe('plutosdr');
 		// DFU mode exposes no IIO interface.

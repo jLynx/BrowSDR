@@ -13,7 +13,9 @@ export const computedProperties = {
 	},
 	gainControlGroups(this: AppInstance) {
 		const controls = (this.deviceCapabilities?.gainControls || []).filter(
-			(control) => control.name !== 'Receive Mode' || (import.meta.env.DEV && this.remoteMode === 'none'),
+			(control) =>
+				(control.name !== 'Receive Mode' || (import.meta.env.DEV && this.remoteMode === 'none')) &&
+				!(this.deviceCapabilities?.deviceType === 'plutosdr' && control.name === 'RF' && (this.gains['Gain Mode'] ?? 0) !== 0),
 		);
 		const advanced = new Set(['USB Format', 'Receive Mode', 'IQ Precision']);
 		return [
