@@ -380,6 +380,7 @@ export const connectionMethods = {
 				Comlink.proxy(this._onRtkMessage.bind(this)),
 				Comlink.proxy(this._onAprsMessage.bind(this)),
 				Comlink.proxy(this._onHdRadioMessage.bind(this)),
+				Comlink.proxy(this._onCwMessage.bind(this)),
 			);
 		} catch (e) {
 			console.error('Error starting RX stream:', e);

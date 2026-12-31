@@ -1,0 +1,53 @@
+.cw-decoder-panel {
+	padding: 6px 8px;
+	margin: 4px 0;
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.3);
+	font-size: 11px;
+	line-height: 1.6;
+}
+.cw-decoder-status {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #aaa;
+}
+.cw-decoder-key {
+	width: 8px;
+	height: 8px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: #666;
+}
+.cw-decoder-key.signal {
+	background: #2f6b2f;
+}
+.cw-decoder-key.down {
+	background: #44cc44;
+}
+.cw-decoder-speed {
+	font-weight: 700;
+	color: #fff;
+}
+.cw-decoder-clear {
+	margin-left: auto;
+}
+.cw-decoder-text {
+	min-height: 3.2em;
+	max-height: 9.6em;
+	margin-top: 4px;
+	padding: 2px 4px;
+	overflow-y: auto;
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.35);
+	color: #e8e8e8;
+	font-family: monospace;
+	font-size: 12px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.cw-decoder-hint {
+	margin-top: 4px;
+	color: #aaa;
+	font-size: 10px;
+}

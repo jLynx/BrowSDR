@@ -17,6 +17,8 @@ export interface Vfo {
 	ble?: boolean;
 	acars?: boolean;
 	aprs?: boolean;
+	/** Decode Morse while in CW mode. */
+	cw?: boolean;
 	rtl433?: boolean;
 	rtl433SampleRate?: number;
 	rtl433Protocols?: string;

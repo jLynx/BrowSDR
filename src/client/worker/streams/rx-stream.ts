@@ -19,6 +19,7 @@ import type {
 	AcarsCallback,
 	AprsCallback,
 	HdRadioCallback,
+	CwCallback,
 	DsdCallback,
 } from '@/worker/runtime/callbacks.types';
 
@@ -70,6 +71,7 @@ export async function startRxStream(
 	rtkCallback: RtkCallback | null = null,
 	aprsCallback: AprsCallback | null = null,
 	hdRadioCallback: HdRadioCallback | null = null,
+	cwCallback?: CwCallback | null,
 ): Promise<void> {
 	if (_streamStarting) return;
 	_streamStarting = true;
@@ -118,6 +120,7 @@ export async function startRxStream(
 			rtkCallback,
 			aprsCallback,
 			hdRadioCallback,
+			cwCallback,
 		});
 
 		// ── DSP Performance Counters ──────────────────────────────────
@@ -188,6 +191,7 @@ function initializeWorkers(
 		rtkCallback: RtkCallback | null;
 		aprsCallback?: AprsCallback | null;
 		hdRadioCallback: HdRadioCallback | null;
+		cwCallback?: CwCallback | null;
 	},
 ): void {
 	initializeVfoWorkers(
@@ -206,6 +210,7 @@ function initializeWorkers(
 		callbacks.rtkCallback,
 		callbacks.aprsCallback,
 		callbacks.hdRadioCallback,
+		callbacks.cwCallback,
 	);
 }
 

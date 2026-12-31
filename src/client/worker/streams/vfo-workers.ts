@@ -11,8 +11,10 @@ import type {
 	AcarsCallback,
 	AprsCallback,
 	HdRadioCallback,
+	CwCallback,
 } from '@/worker/runtime/callbacks.types';
 import { routeHdRadioMessage } from '@/worker/decoders/hd-radio/routing';
+import { routeCwMessage } from '@/worker/decoders/cw/routing';
 import type { DspOutput } from '@/worker/runtime/dsp-messages.types';
 import type { VfoParams, VfoState } from '@/worker/runtime/types';
 import type { Backend } from '@/worker/runtime/backend';
@@ -36,6 +38,7 @@ export function initializeVfoWorkers(
 	rtkCallback: RtkCallback | null = null,
 	aprsCallback: AprsCallback | null = null,
 	hdRadioCallback: HdRadioCallback | null = null,
+	cwCallback?: CwCallback | null,
 ) {
 	// Free any existing DDCs and timers
 	if (backend.ddcs)
@@ -101,6 +104,7 @@ export function initializeVfoWorkers(
 				rtkCallback,
 				aprsCallback,
 				hdRadioCallback,
+				cwCallback,
 			);
 		worker.postMessage({
 			type: 'init',
@@ -136,6 +140,7 @@ export function routeLocalWorkerMessage(
 	rtkCallback: RtkCallback | null = null,
 	aprsCallback: AprsCallback | null = null,
 	hdRadioCallback: HdRadioCallback | null = null,
+	cwCallback?: CwCallback | null,
 ) {
 	if (
 		routePacketMessage(
@@ -157,6 +162,7 @@ export function routeLocalWorkerMessage(
 		return;
 	}
 	if (routeHdRadioMessage(backend, worker, msg, hdRadioCallback)) return;
+	if (routeCwMessage(backend, worker, msg, cwCallback)) return;
 	if (msg.type === 'audio') {
 		const currentIndex = backend.dspWorkers!.indexOf(worker);
 		if (currentIndex === -1) return;

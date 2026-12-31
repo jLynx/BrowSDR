@@ -6,6 +6,7 @@ import type { RtkMessage } from '@/worker/decoders/rtk/types';
 import type { AcarsMessage } from '@/worker/decoders/acars/types';
 import type { AprsMessage } from '@/worker/decoders/aprs/types';
 import type { AdsbMessage } from '@/worker/decoders/adsb/types';
+import type { CwMessage } from '@/worker/decoders/cw/types';
 import type { VfoParams } from './types';
 import type { RDSMessage, RdsStatus, Rtl433Message } from '@/worker/decoders/types';
 import type { DSDStatus } from '@/worker/decoders/dsd/types';
@@ -22,6 +23,7 @@ export type DspOutput =
 	| DspAudio
 	| { type: 'iq_slice'; packets: ArrayBuffer[]; index: number; revision: number; chunkId: number; dspTime: number }
 	| HdMessage
+	| CwMessage
 	| Rtl433Message
 	| AdsbMessage
 	| AisMessage

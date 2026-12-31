@@ -225,7 +225,8 @@ function needsIq(params: VfoParams): boolean {
 		params.rtk === true ||
 		params.ble === true ||
 		params.acars === true ||
-		params.aprs === true
+		params.aprs === true ||
+		(params.cw === true && params.mode === 'cw')
 	);
 }
 
@@ -246,5 +247,6 @@ function disabledDecoders(params: VfoParams): VfoParams {
 		ble: false,
 		acars: false,
 		aprs: false,
+		cw: false,
 	};
 }

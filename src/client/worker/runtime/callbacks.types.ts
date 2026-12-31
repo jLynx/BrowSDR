@@ -6,6 +6,7 @@ import type { RtkMessage } from '@/worker/decoders/rtk/types';
 import type { AcarsMessage } from '@/worker/decoders/acars/types';
 import type { AprsMessage } from '@/worker/decoders/aprs/types';
 import type { AdsbMessage } from '@/worker/decoders/adsb/types';
+import type { CwMessage } from '@/worker/decoders/cw/types';
 import type { DSDStatus } from '@/worker/decoders/dsd/types';
 import type {
 	Rtl433Message,
@@ -51,6 +52,7 @@ export type AprsCallback = DecoderCallback<AprsMessage>;
 export type AdsbCallback = DecoderCallback<AdsbMessage>;
 export type Rtl433Callback = DecoderCallback<Rtl433Message>;
 export type HdRadioCallback = DecoderCallback<HdMessage>;
+export type CwCallback = DecoderCallback<CwMessage>;
 export type DsdCallback = (index: number, status: DSDStatus) => void;
 export type HostCallback<T extends unknown[]> = (clientId: string, ...args: T) => void;
 export type HostStats = PerfReport & { source: string; channelization: { bands: number; vfos: number; sampleRate: number } };

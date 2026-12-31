@@ -22,7 +22,8 @@ export function planSharedBands(sampleRate: number, centerFreq: number, params: 
 				value.acars ||
 				value.aprs ||
 				value.rtl433 ||
-				(value.rds && value.mode === 'wfm'),
+				(value.rds && value.mode === 'wfm') ||
+				(value.cw && value.mode === 'cw'),
 		);
 	const direct = active.map(({ index }) => index);
 	const fallback = { ratio: 1, sampleRate, bands: [], direct };

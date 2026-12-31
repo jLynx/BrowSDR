@@ -40,6 +40,7 @@ import { pocsagMethods } from './decoders/pocsag';
 import { gscMethods } from './decoders/gsc';
 import { flexMethods } from './decoders/flex';
 import { hdRadioMethods } from './decoders/hd-radio/feature';
+import { cwMethods } from './decoders/cw/feature';
 import { dsdMethods } from './decoders/dsd';
 import { rdsMethods } from './decoders/rds';
 import { zoomMethods } from './display/zoom';
@@ -112,6 +113,7 @@ const Receiver = {
 		...flexMethods,
 		...dsdMethods,
 		...hdRadioMethods,
+		...cwMethods,
 		...rdsMethods,
 		...zoomMethods,
 		...remoteMethods,

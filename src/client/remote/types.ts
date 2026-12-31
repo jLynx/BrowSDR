@@ -1,4 +1,5 @@
 import type { HdMessage } from '@/worker/decoders/hd-radio/types';
+import type { CwMessage } from '@/worker/decoders/cw/types';
 import type { BleMessage } from '@/worker/decoders/ble/types';
 import type { AisMessage } from '@/worker/decoders/ais/types';
 import type { RadiosondeMessage } from '@/worker/decoders/radiosonde/types';
@@ -64,6 +65,7 @@ export type RemoteCommand =
 	| { type: 'radiosonde'; vfoIndex: number; freq: number; msg: RadiosondeMessage }
 	| { type: 'acars'; vfoIndex: number; freq: number; msg: AcarsMessage }
 	| { type: 'hd_radio'; vfoIndex: number; freq: number; msg: HdMessage }
+	| { type: 'cw'; vfoIndex: number; freq: number; msg: CwMessage }
 	| { type: 'aprs'; vfoIndex: number; freq: number; msg: AprsMessage }
 	| { type: 'adsb'; vfoIndex: number; freq: number; msg: AdsbMessage }
 	| { type: 'rtl433'; vfoIndex: number; freq: number; msg: Rtl433Message }

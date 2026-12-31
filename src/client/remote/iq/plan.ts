@@ -20,7 +20,8 @@ export function needsSlice(p: VfoParams): boolean {
 		p.rtk ||
 		p.ble ||
 		p.acars ||
-		p.aprs
+		p.aprs ||
+		(p.cw && p.mode === 'cw')
 	);
 }
 

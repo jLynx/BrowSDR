@@ -19,8 +19,10 @@ import type {
 	HostStats,
 } from '@/worker/runtime/callbacks.types';
 import { forwardHdRadioMessage } from '@/worker/decoders/hd-radio/routing';
+import { forwardCwMessage } from '@/worker/decoders/cw/routing';
 import { hdAudioChanged } from '@/worker/decoders/hd-radio/types';
 export { setRemoteHostHdRadioCallback } from '@/worker/decoders/hd-radio/routing';
+export { setRemoteHostCwCallback } from '@/worker/decoders/cw/routing';
 import type { DspAudio, DspOutput } from '@/worker/runtime/dsp-messages.types';
 /*
 Copyright (c) 2026, jLynx <https://github.com/jLynx>
@@ -646,6 +648,7 @@ function forwardAcars(
 
 function forwardPacketMessage(backend: Backend, clientId: string, state: RemoteClientState, index: number, msg: DspOutput): boolean {
 	if (forwardHdRadioMessage(backend, clientId, state, index, msg)) return true;
+	if (forwardCwMessage(backend, clientId, state, index, msg)) return true;
 	if (msg.type === 'ble') {
 		forwardBle(backend, clientId, state, index, msg);
 		return true;

@@ -43,6 +43,8 @@ export interface VfoParams {
 	ble?: boolean;
 	acars?: boolean;
 	aprs?: boolean;
+	/** Decode Morse from the VFO's CW channel. */
+	cw?: boolean;
 	rtl433?: boolean;
 	rtl433SampleRate?: number;
 	rtl433Protocols?: string;

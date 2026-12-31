@@ -1,0 +1,14 @@
+<UiFormRow class="full-checkbox-row">
+	<UiCheckbox :model-value="!!vfo.cw" label="Decode CW" @update:model-value="$emit('toggle', $event)"></UiCheckbox>
+</UiFormRow>
+<div v-if="vfo.cw" class="cw-decoder-panel">
+	<div class="cw-decoder-status" role="status">
+		<span class="cw-decoder-key" :class="{ signal: status?.signal, down: status?.keyDown }" title="Key state"></span>
+		<span v-if="status?.signal" class="cw-decoder-speed">{{ status.wpm }} WPM</span>
+		<span v-else>{{ status ? 'Waiting for a keyed signal' : 'Start reception to decode CW' }}</span>
+		<span v-if="status?.signal" class="cw-decoder-snr">{{ status.snrDb.toFixed(0) }} dB</span>
+		<UiButton variant="copy" class="cw-decoder-clear" :disabled="!text" @click="$emit('clear')">Clear</UiButton>
+	</div>
+	<div ref="output" class="cw-decoder-text" aria-label="Decoded CW text" aria-live="polite">{{ text }}</div>
+	<div class="cw-decoder-hint">Tune the carrier into the centre of the 200 Hz filter.</div>
+</div>

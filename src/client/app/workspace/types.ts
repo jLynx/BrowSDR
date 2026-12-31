@@ -105,6 +105,7 @@ export interface Bookmark {
 	radiosonde?: boolean;
 	acars?: boolean;
 	aprs?: boolean;
+	cw?: boolean;
 	rtl433?: boolean;
 	rtl433SampleRate?: number;
 	rtl433Protocols?: string;

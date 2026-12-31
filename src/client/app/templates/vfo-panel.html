@@ -42,6 +42,8 @@
 
 		<HdRadioPanel v-if="vfo.mode === 'hdradio'" :vfo="vfo" :status="receiver.hdRadioStatus[i]" @program="receiver.setHdRadioProgram(i, $event)"></HdRadioPanel>
 
+		<CwDecoderPanel v-if="vfo.mode === 'cw'" :vfo="vfo" :status="receiver.cw.status[i]" :text="receiver.cw.text[i]" @toggle="receiver.setCwDecoding(i, $event)" @clear="receiver.clearCwText(i)"></CwDecoderPanel>
+
 		<UiFormRow class="squelch-row" v-if="vfo.mode !== 'hdradio'">
 			<UiCheckbox v-model="vfo.squelchEnabled" label="Squelch"></UiCheckbox>
 			<UiSlider v-model="vfo.squelchLevel" min="-100" max="0" step="0.1" :disabled="!vfo.squelchEnabled" compact style="margin-left: 8px;">{{ vfo.squelchLevel.toFixed(1) }}dB</UiSlider>

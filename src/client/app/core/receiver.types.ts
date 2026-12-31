@@ -1,4 +1,5 @@
 import type { HdMessage } from '@/worker/decoders/hd-radio/types';
+import type { CwMessage } from '@/worker/decoders/cw/types';
 import type { AutoGainMode } from '@/radio/types';
 import type { UiMenuGroup } from '@/ui/menus/types';
 import type { BleMessage } from '@/worker/decoders/ble/types';
@@ -220,6 +221,9 @@ export interface ReceiverMethods {
 	exportPager(): void;
 	_onHdRadioMessage(index: number, frequency: number, message: HdMessage): void;
 	setHdRadioProgram(index: number, value: number): void;
+	setCwDecoding(index: number, enabled: boolean): void;
+	clearCwText(index: number): void;
+	_onCwMessage(index: number, frequency: number, message: CwMessage): void;
 	_onDsdStatus(vfoIndex: number, status: DSDStatus): void;
 	_rdsStation(vfoIndex: number): AppInstance['rds']['stations'][number];
 	rdsActive(): AppInstance['rds']['stations'][number];

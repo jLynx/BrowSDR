@@ -19,11 +19,13 @@ import type {
 	AcarsCallback,
 	AprsCallback,
 	HdRadioCallback,
+	CwCallback,
 	DsdCallback,
 	HostCallback,
 	HostStats,
 } from '@/worker/runtime/callbacks.types';
 import { setRemoteHostHdRadioCallback } from '@/worker/decoders/hd-radio/routing';
+import { setRemoteHostCwCallback } from '@/worker/decoders/cw/routing';
 import { configureRemoteStream, setRemoteHostIqCallback } from '@/remote/iq/host';
 import { setRemoteIqEnabled, setRemoteIqVfoParams, feedRemoteIqChunk } from '@/remote/iq/client';
 import { hdAudioChanged } from '@/worker/decoders/hd-radio/types';
@@ -221,6 +223,7 @@ export class Backend {
 	_remoteHostRadiosondeCb?: HostCallback<Parameters<RadiosondeCallback>>;
 	_remoteHostAcarsCb?: HostCallback<Parameters<AcarsCallback>>;
 	_remoteHostHdRadioCb?: HostCallback<Parameters<HdRadioCallback>>;
+	_remoteHostCwCb?: HostCallback<Parameters<CwCallback>>;
 	_remoteHostAprsCb?: HostCallback<Parameters<AprsCallback>>;
 	_remoteHostAdsbCb?: HostCallback<Parameters<AdsbCallback>>;
 	_remoteHostRtl433Cb?: HostCallback<Parameters<Rtl433Callback>>;
@@ -309,6 +312,7 @@ export class Backend {
 	setRemoteHostRadiosondeCallback = setRemoteHostRadiosondeCallback.bind(this);
 	setRemoteHostAcarsCallback = setRemoteHostAcarsCallback.bind(this);
 	setRemoteHostHdRadioCallback = setRemoteHostHdRadioCallback.bind(this);
+	setRemoteHostCwCallback = setRemoteHostCwCallback.bind(this);
 	setRemoteHostAprsCallback = setRemoteHostAprsCallback.bind(this);
 	setRemoteHostAdsbCallback = setRemoteHostAdsbCallback.bind(this);
 	setRemoteHostRtl433Callback = setRemoteHostRtl433Callback.bind(this);
@@ -349,6 +353,7 @@ export class Backend {
 		rtkCallback: RtkCallback | null = null,
 		aprsCallback: AprsCallback | null = null,
 		hdRadioCallback: HdRadioCallback | null = null,
+		cwCallback?: CwCallback | null,
 	): Promise<void> {
 		this.iqCapture.cancel('Reception restarted during IQ capture');
 		return startRxStream(
@@ -377,6 +382,7 @@ export class Backend {
 			rtkCallback,
 			aprsCallback,
 			hdRadioCallback,
+			cwCallback,
 		);
 	}
 

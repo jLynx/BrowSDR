@@ -119,6 +119,7 @@ export const vfoMethods = {
 				ble: vfo.ble && inBandwidth,
 				acars: vfo.acars && inBandwidth,
 				aprs: vfo.aprs && inBandwidth,
+				cw: vfo.cw,
 				rtl433: vfo.rtl433 && inBandwidth,
 				rtl433SampleRate: vfo.rtl433SampleRate,
 				rtl433Protocols: vfo.rtl433Protocols,
@@ -394,6 +395,8 @@ async function appendVfo(receiver: AppInstance, vfo: ReturnType<typeof makeDefau
 /** Per-VFO decoder telemetry is index-aligned with `vfos`. */
 function removeDecoderState(receiver: AppInstance, index: number): void {
 	receiver.hdRadioStatus?.splice(index, 1);
+	receiver.cw?.status.splice(index, 1);
+	receiver.cw?.text.splice(index, 1);
 	receiver.rtl433?.status.splice(index, 1);
 	receiver.ble?.status.splice(index, 1);
 	receiver.rtk.frames.splice(index, 1);

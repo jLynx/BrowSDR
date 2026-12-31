@@ -1,4 +1,5 @@
 import type { HdStatus } from '@/worker/decoders/hd-radio/types';
+import type { CwStatus } from '@/worker/decoders/cw/types';
 import type { BleDevice, BleStatus } from '@/worker/decoders/ble/types';
 import type { AisStatus, Vessel } from '@/worker/decoders/ais/types';
 import type { RadiosondeStatus, Radiosonde } from '@/worker/decoders/radiosonde/types';
@@ -190,6 +191,8 @@ function createDecoderAndBookmarkState() {
 		rdsStatus: [] as Array<RdsStatus | null>,
 		_gscPriorMute: new Map<number, { enabled: boolean; squelchEnabled: boolean }>(),
 		hdRadioStatus: [] as Array<HdStatus | null>,
+		// Per-VFO Morse decoder status and decoded text.
+		cw: { status: [] as Array<CwStatus | null>, text: [] as string[] },
 		dsdStatus: [] as Array<DSDStatus | null>,
 		ble: {
 			panelOpen: false,

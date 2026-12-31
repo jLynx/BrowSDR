@@ -5,6 +5,8 @@ import { RadiosondeStream } from './decoders/radiosonde';
 import { RtkStream } from './decoders/rtk/stream';
 import { AcarsStream } from './decoders/acars';
 import { AprsStream } from './decoders/aprs';
+import { CwStream } from './decoders/cw/stream';
+import { isCwDecoding } from './decoders/cw/types';
 import { SharedBandPool } from './streams/shared-band-pool';
 import { errorMessage } from '@/platform/errors';
 import init, {
@@ -99,6 +101,7 @@ let ble: BleStream;
 let acars: AcarsStream;
 let aprs: AprsStream;
 let sliceExtractor: IqSliceExtractor;
+const cw = new CwStream((message) => self.postMessage(message));
 
 async function startup(): Promise<void> {
 	if (!wasmInitPromise) {
@@ -341,6 +344,8 @@ function processVfoAudio(chunkLenBytes: number, params: VfoParams): Float32Array
 		const _ddcOut = new Float32Array(_wasm.memory.buffer, outPtr, numOutValues);
 
 		const squelchDb = measureSquelch(numDemodSamples, _ddcOut, vfoState);
+		const rfSquelched = params.squelchEnabled && squelchDb < params.squelchLevel;
+		cw.process(params, _ddcOut, numDemodSamples, vfoState.currentIfRate, rfSquelched);
 
 		if (numDemodSamples > vfoState.scratchBuf.length) {
 			vfoState.scratchBuf = new Float32Array(numDemodSamples + 128);
@@ -348,15 +353,14 @@ function processVfoAudio(chunkLenBytes: number, params: VfoParams): Float32Array
 		const audioDemodRateSamples = vfoState.scratchBuf.subarray(0, numDemodSamples);
 
 		if (mode === 'dsd') {
-			const squelched = params.squelchEnabled && squelchDb < params.squelchLevel;
-			const audio = decodeDigitalAudio(_ddcOut, squelched, numDemodSamples);
+			const audio = decodeDigitalAudio(_ddcOut, rfSquelched, numDemodSamples);
 			// DSD emits paced silence while scanning or receiving data. An open
 			// RF squelch alone is not evidence of decoded voice playback.
 			vfoState.squelchOpen = dsdStream?.audioActive ?? false;
 			return audio;
 		}
 
-		if (params.squelchEnabled && squelchDb < params.squelchLevel) {
+		if (rfSquelched) {
 			vfoState.squelchOpen = false;
 			audioDemodRateSamples.fill(0);
 			const result = vfoState.audioResampler.process(audioDemodRateSamples);
@@ -491,7 +495,7 @@ function handleDspInit(msg: Extract<DspInput, { type: 'init' }>) {
 		self.postMessage({ type: 'init_done' });
 		return;
 	}
-	for (const decoder of [hdRadio, rtl433, adsb, ais, radiosonde, rtk, ble, acars, aprs]) decoder.reset();
+	for (const decoder of [hdRadio, rtl433, adsb, ais, radiosonde, rtk, ble, acars, aprs, cw]) decoder.reset();
 	rdsDdc?.free();
 	rdsDdc = null;
 	rdsDecoder = null;
@@ -656,6 +660,7 @@ function isFloatInput(msg: Extract<DspInput, { type: 'process' }>): boolean {
 function configurePacketDecoders(params: VfoParams, center: number): void {
 	for (const decoder of [hdRadio, rtl433, adsb, ais, radiosonde, rtk, ble, acars, aprs])
 		decoder.configure(params, systemSampleRate, center);
+	cw.configure(params);
 }
 
 function processReceiveAudio(input: number, msg: Extract<DspInput, { type: 'process' }>, sequence: number): Float32Array | null {
@@ -670,5 +675,7 @@ function vfoAudioChannels(params: VfoParams): 1 | 2 {
 }
 
 function decodeVfoAudio(length: number, params: VfoParams): Float32Array | null {
-	return params.enabled || params.pocsag || params.gsc || params.flex || params.rds ? processVfoAudio(length, params) : null;
+	return params.enabled || params.pocsag || params.gsc || params.flex || params.rds || isCwDecoding(params)
+		? processVfoAudio(length, params)
+		: null;
 }
